@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>SimPahra: आख़िरी लोकेशन देखें</title>
+  <style>
+    :root {
+      --bg: #f6f8f8; --card: #ffffff; --text: #14201f; --muted: #5b6b69;
+      --brand: #0f766e; --brand-text: #ffffff; --line: #dbe4e2; --warn-bg: #fff4d6; --warn-text: #5c4300;
+      --err-bg: #fde8e8; --err-text: #7a1c1c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1514; --card: #172120; --text: #e8f0ef; --muted: #9fb2af;
+        --brand: #2dd4bf; --brand-text: #05211e; --line: #27403d; --warn-bg: #3a2f10; --warn-text: #f3deaa;
+        --err-bg: #3d1a1a; --err-text: #f6c9c9;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans Devanagari", sans-serif; line-height: 1.55; }
+    main { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
+    h1 { font-size: 1.5rem; margin: 8px 0 4px; }
+    h2 { font-size: 1.1rem; margin: 0 0 8px; }
+    p { margin: 8px 0; }
+    .muted { color: var(--muted); font-size: .92rem; }
+    a { color: var(--brand); }
+    a:visited { color: var(--brand); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 16px 0; }
+    button, .btn { display: inline-block; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
+      border-radius: 10px; padding: 12px 16px; border: 1px solid var(--brand); }
+    .primary { background: var(--brand); color: var(--brand-text); }
+    .ghost { background: transparent; color: var(--brand); }
+    button:disabled { opacity: .6; cursor: default; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+    .notice { border-radius: 10px; padding: 12px 14px; margin: 12px 0; }
+    .warn { background: var(--warn-bg); color: var(--warn-text); }
+    .error { background: var(--err-bg); color: var(--err-text); }
+    dl { margin: 8px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+    dt { color: var(--muted); }
+    dd { margin: 0; }
+    iframe { width: 100%; height: 240px; border: 1px solid var(--line); border-radius: 10px; margin-top: 12px; }
+    ul { padding-left: 20px; margin: 8px 0; }
+    ul.events { list-style: none; padding: 0; margin: 8px 0 0; }
+    ul.events li { border-top: 1px solid var(--line); padding: 10px 0; }
+    ul.events li:first-child { border-top: 0; }
+    .tag-removed { color: #b42318; font-weight: 700; }
+    .tag-inserted { color: var(--brand); font-weight: 700; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>SimPahra</h1>
+  <p class="muted">अपने फ़ोन की आख़िरी सेव की गई लोकेशन देखें।</p>
+
+  <div id="msg" class="notice error" role="alert" hidden></div>
+
+  <section id="login-view" class="card" hidden>
+    <h2>लॉगिन करें</h2>
+    <p>वही Google खाता चुनें जिससे आपने फ़ोन की ऐप में लॉगिन किया था।</p>
+    <div class="row"><button id="btn-login" class="primary">Google से लॉगिन करें</button></div>
+    <p class="muted">इस पेज पर सिर्फ़ आपका अपना डेटा दिखता है। कोई विज्ञापन या ट्रैकिंग नहीं है।</p>
+  </section>
+
+  <section id="app-view" hidden>
+    <div class="card">
+      <p id="who" class="muted"></p>
+      <div class="row">
+        <button id="btn-refresh" class="ghost">ताज़ा करें</button>
+        <button id="btn-logout" class="ghost">लॉगआउट</button>
+      </div>
+    </div>
+    <div class="notice warn">
+      यह लोकेशन फ़ोन ने <b>आख़िरी बार जब सेव की</b> उस समय की है। ज़रूरी नहीं कि फ़ोन अभी भी वहीं हो।
+    </div>
+    <div id="devices"></div>
+    <div id="empty" class="card" hidden>
+      <h2>अभी कोई बैकअप नहीं मिला</h2>
+      <p>फ़ोन की SimPahra ऐप में इसी खाते से लॉगिन करके <b>"क्लाउड बैकअप चालू करें"</b> दबाइए। फिर ऐप में लोकेशन सेव होते ही वह यहाँ दिखेगी।</p>
+    </div>
+    <section class="card">
+      <h2>सिम की घटनाएँ</h2>
+      <p id="events-empty" class="muted" hidden>अभी कोई घटना दर्ज नहीं है।</p>
+      <p id="events-note" class="muted" hidden></p>
+      <ul id="events" class="events"></ul>
+    </section>
+    <div class="card">
+      <h2>फ़ोन खो जाए तो</h2>
+      <ul>
+        <li>नज़दीकी पुलिस थाने में शिकायत (FIR या e-FIR) दर्ज कराएँ और उसकी कॉपी रखें।</li>
+        <li>अपनी SIM कंपनी से SIM ब्लॉक करवाएँ।</li>
+        <li>फ़ोन का IMEI नंबर देकर <b>ceir.gov.in</b> पर फ़ोन ब्लॉक करने का अनुरोध करें।</li>
+        <li>बैंक और UPI ऐप (Google Pay, PhonePe आदि) की सुरक्षा के लिए बैंक को बताएँ।</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+  import { firebaseConfig } from "./firebase-config.js";
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+  import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
+    from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+  import { getFirestore, collection, getDocs, query, orderBy, limit }
+    from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+  const $ = (id) => document.getElementById(id);
+  const msg = $("msg"), loginView = $("login-view"), appView = $("app-view");
+
+  function showMsg(text) { msg.textContent = text; msg.hidden = false; }
+  function clearMsg() { msg.hidden = true; msg.textContent = ""; }
+
+  if (Object.values(firebaseConfig).some((v) => String(v).startsWith("PASTE"))) {
+    showMsg("यह पेज अभी तैयार नहीं है: firebase-config.js में Firebase की जानकारी भरनी बाकी है।");
+  } else {
+    start();
+  }
+
+  function start() {
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    $("btn-login").addEventListener("click", async () => {
+      clearMsg();
+      $("btn-login").disabled = true;
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+      } catch (e) {
+        const code = e && e.code ? e.code : "";
+        if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+          // उपयोगकर्ता ने ख़ुद बंद किया, कोई संदेश नहीं
+        } else if (code === "auth/unauthorized-domain") {
+          showMsg("इस वेबसाइट का पता Firebase में अनुमति सूची (Authorized domains) में जोड़ना बाकी है।");
+        } else if (code === "auth/popup-blocked") {
+          showMsg("ब्राउज़र ने लॉगिन विंडो रोक दी। इस साइट के लिए पॉप-अप की अनुमति दें और दोबारा कोशिश करें।");
+        } else {
+          showMsg("लॉगिन नहीं हो सका। दोबारा कोशिश करें। (" + (code || "अज्ञात") + ")");
+        }
+      } finally {
+        $("btn-login").disabled = false;
+      }
+    });
+
+    $("btn-logout").addEventListener("click", () => signOut(auth));
+    $("btn-refresh").addEventListener("click", () => { if (auth.currentUser) load(auth.currentUser); });
+
+    onAuthStateChanged(auth, (user) => {
+      clearMsg();
+      if (!user) {
+        appView.hidden = true;
+        loginView.hidden = false;
+        $("devices").replaceChildren();
+        $("events").replaceChildren();
+        return;
+      }
+      loginView.hidden = true;
+      appView.hidden = false;
+      $("who").textContent = "लॉगिन: " + (user.email || "");
+      load(user);
+    });
+
+    async function loadEvents(user) {
+      const ul = $("events"), none = $("events-empty"), note = $("events-note");
+      note.hidden = true;
+      try {
+        const q = query(collection(db, "users", user.uid, "events"), orderBy("timeMillis", "desc"), limit(20));
+        const snap = await getDocs(q);
+        const items = snap.docs.map((d) => d.data()).filter(validEvent);
+        ul.replaceChildren(...items.map(eventItem));
+        none.hidden = items.length > 0;
+      } catch (e) {
+        ul.replaceChildren();
+        none.hidden = true;
+        note.textContent = "सिम की घटनाएँ नहीं मिल सकीं। (" + ((e && e.code) || "अज्ञात") + ")";
+        note.hidden = false;
+      }
+    }
+
+    async function load(user) {
+      clearMsg();
+      loadEvents(user);
+      $("btn-refresh").disabled = true;
+      const list = $("devices");
+      try {
+        const snap = await getDocs(collection(db, "users", user.uid, "devices"));
+        const items = snap.docs.map((d) => d.data()).filter(valid);
+        items.sort((a, b) => b.timeMillis - a.timeMillis);
+        list.replaceChildren(...items.map(card));
+        $("empty").hidden = items.length > 0;
+      } catch (e) {
+        list.replaceChildren();
+        $("empty").hidden = true;
+        showMsg("डेटा नहीं मिल सका। इंटरनेट देखकर 'ताज़ा करें' दबाएँ। (" + ((e && e.code) || "अज्ञात") + ")");
+      } finally {
+        $("btn-refresh").disabled = false;
+      }
+    }
+  }
+
+  function valid(d) {
+    return d && Number.isFinite(d.lat) && Number.isFinite(d.lng) &&
+      d.lat >= -90 && d.lat <= 90 && d.lng >= -180 && d.lng <= 180 && Number.isFinite(d.timeMillis);
+  }
+
+  function validEvent(d) {
+    return d && (d.type === "removed" || d.type === "inserted") &&
+      Number.isFinite(d.timeMillis) && Number.isFinite(d.slot);
+  }
+
+  function eventItem(d) {
+    const li = document.createElement("li");
+    const head = document.createElement("div");
+    const tag = el("span", d.type === "removed" ? "सिम निकाली गई" : "सिम लगाई गई",
+      d.type === "removed" ? "tag-removed" : "tag-inserted");
+    head.appendChild(tag);
+    head.appendChild(document.createTextNode(" · स्लॉट " + d.slot));
+    li.appendChild(head);
+    let when = fmt.format(new Date(d.timeMillis)) + " (" + ago(d.timeMillis) + ")";
+    if (d.detectedLate) when += " · देर से पता चला";
+    li.appendChild(el("div", when, "muted"));
+    const bits = [];
+    if (d.deviceModel) bits.push(String(d.deviceModel));
+    if (Number.isFinite(d.batteryPct) && d.batteryPct >= 0) bits.push("बैटरी " + d.batteryPct + " प्रतिशत");
+    if (bits.length) li.appendChild(el("div", bits.join(" · "), "muted"));
+    if (Number.isFinite(d.lat) && Number.isFinite(d.lng) &&
+        d.lat >= -90 && d.lat <= 90 && d.lng >= -180 && d.lng <= 180) {
+      // लोकेशन का समय घटना के समय से अलग हो तो साफ़ बताते हैं (बाद में मिली, या पुरानी जानी हुई)
+      let linkText = "उस समय की लोकेशन देखें";
+      let locNote = "";
+      if (Number.isFinite(d.locationTimeMillis)) {
+        const diffMin = (d.locationTimeMillis - d.timeMillis) / 60000;
+        if (diffMin > 10) {
+          linkText = "घटना के बाद मिली लोकेशन देखें";
+          locNote = "लोकेशन का समय: " + fmt.format(new Date(d.locationTimeMillis)) +
+            " (घटना के " + ago2(diffMin) + " बाद)";
+        } else if (diffMin < -10) {
+          linkText = "पुरानी जानी हुई लोकेशन देखें";
+          locNote = "लोकेशन का समय: " + fmt.format(new Date(d.locationTimeMillis)) +
+            " (घटना के समय ताज़ा लोकेशन नहीं मिली)";
+        }
+      }
+      const a = el("a", linkText);
+      a.href = "https://www.google.com/maps?q=" + encodeURIComponent(d.lat + "," + d.lng);
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      const wrap = el("div");
+      wrap.appendChild(a);
+      li.appendChild(wrap);
+      if (locNote) li.appendChild(el("div", locNote, "muted"));
+    }
+    return li;
+  }
+
+  const fmt = new Intl.DateTimeFormat("hi-IN", {
+    dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata"
+  });
+
+  function ago2(mins) {
+    const m = Math.round(mins);
+    if (m < 60) return m + " मिनट";
+    const h = Math.round(m / 60);
+    if (h < 48) return h + " घंटे";
+    return Math.round(h / 24) + " दिन";
+  }
+
+  function ago(ms) {
+    const mins = Math.max(0, Math.round((Date.now() - ms) / 60000));
+    if (mins < 1) return "अभी";
+    if (mins < 60) return mins + " मिनट पहले";
+    const hrs = Math.round(mins / 60);
+    if (hrs < 48) return hrs + " घंटे पहले";
+    return Math.round(hrs / 24) + " दिन पहले";
+  }
+
+  function el(tag, text, cls) {
+    const n = document.createElement(tag);
+    if (text !== undefined) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  }
+
+  function card(d) {
+    const box = el("article", undefined, "card");
+    box.appendChild(el("h2", d.deviceModel ? String(d.deviceModel) : "फ़ोन"));
+    box.appendChild(el("p", "लोकेशन सेव हुई: " + fmt.format(new Date(d.timeMillis)) + " (" + ago(d.timeMillis) + ")"));
+
+    const dl = el("dl");
+    const add = (k, v) => { dl.appendChild(el("dt", k)); dl.appendChild(el("dd", v)); };
+    if (d.reason) add("कारण", String(d.reason));
+    if (Number.isFinite(d.batteryPct) && d.batteryPct >= 0) add("उस समय बैटरी", d.batteryPct + " प्रतिशत");
+    if (Number.isFinite(d.accuracyM)) add("सटीकता", "लगभग " + Math.round(d.accuracyM) + " मीटर");
+    if (d.uploadedAt && typeof d.uploadedAt.toMillis === "function") {
+      add("क्लाउड में पहुँचा", fmt.format(new Date(d.uploadedAt.toMillis())));
+    }
+    box.appendChild(dl);
+
+    const lat = d.lat, lng = d.lng;
+    const frame = document.createElement("iframe");
+    frame.title = "नक्शा";
+    frame.loading = "lazy";
+    frame.referrerPolicy = "no-referrer";
+    frame.src = "https://www.openstreetmap.org/export/embed.html?bbox=" +
+      encodeURIComponent((lng - 0.006) + "," + (lat - 0.004) + "," + (lng + 0.006) + "," + (lat + 0.004)) +
+      "&layer=mapnik&marker=" + encodeURIComponent(lat + "," + lng);
+    box.appendChild(frame);
+
+    const row = el("div", undefined, "row");
+    const a = el("a", "Google Maps में खोलें", "btn primary");
+    a.href = "https://www.google.com/maps?q=" + encodeURIComponent(lat + "," + lng);
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    row.appendChild(a);
+    box.appendChild(row);
+    return box;
+  }
+</script>
+</body>
+</html>
